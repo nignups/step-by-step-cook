@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Step-by-step cook</title>
-<meta name="claude:search" content="A kitchen companion that turns a pasted recipe into cooking stages, shown one at a time with big type. Each stage highlights the ingredients and amounts it needs, offers a countdown timer with sound and vibration, and keeps the screen awake. Similar to a cooking mode or guided recipe walkthrough.">
+<meta name="claude:search" content="A kitchen companion that turns a pasted recipe into cooking stages, shown one at a time with big type. Each stage lists only the ingredients and amounts it needs, in a single portrait column for phones, offers a countdown timer with sound and vibration, and keeps the screen awake. Similar to a cooking mode or guided recipe walkthrough.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -24,7 +24,7 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline
 button.go{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 button.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:disabled{opacity:.5;cursor:default}
-.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.wrap{max-width:600px;margin:0 auto;padding:0 18px}
 header{background:var(--band);color:var(--bandInk)}
 header .wrap{display:flex;align-items:center;gap:12px;min-height:58px;flex-wrap:wrap;padding-block:8px}
 header .brand{font:800 19px Archivo,sans-serif;flex:1}
@@ -48,8 +48,7 @@ header button{min-height:40px;background:transparent;border-color:currentColor;c
 #over{padding:28px 0 60px}
 #over h1{font-size:clamp(32px,6vw,48px)}
 #over .meta{color:var(--soft);margin-top:8px}
-.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:24px}
-@media(min-width:820px){.cols{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:22px}
 .steps{list-style:none;margin:0;padding:0;counter-reset:s}
 .steps li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);counter-increment:s}
 .steps li::before{content:counter(s);font:800 22px Archivo,sans-serif;color:var(--acc)}
@@ -63,7 +62,7 @@ h2{font-size:22px;margin-bottom:10px}
 .ing li.on{background:var(--hl);font-weight:600}
 .ing li.on .amt{color:var(--ink)}
 .ing .use{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--acc)}
-.ing li.off{opacity:.55}
+.ing li.none{color:var(--soft);padding-inline:0}.ing .use{color:var(--soft);font-weight:500}.ing li.on .amt{font-weight:700}
 
 /* cook */
 #cook{padding-bottom:110px}
@@ -142,7 +141,7 @@ nav.bar .back{min-width:96px;min-height:58px}
       <p class="instr" id="sText"></p>
       <div id="sTimer"></div>
     </div>
-    <div><div class="stagehead">Ingredients · this stage highlighted</div><ul class="ing" id="sIng"></ul></div>
+    <div><h2>You'll need</h2><ul class="ing" id="sIng"></ul></div>
   </div>
 </div>
 <nav class="bar"><div class="wrap">
@@ -273,8 +272,9 @@ function renderCook(){
   $('sTitle').textContent=s.title;
   $('sText').textContent=s.text;
   const used=new Map(s.uses.map(u=>[u.id,u.amount]));
-  $('sIng').innerHTML=R.ingredients.map(i=>{const on=used.has(i.id);const a=used.get(i.id);
-    return `<li class="${on?'on':'off'}"><span>${esc(i.name)}</span><span class="amt">${esc(i.amount)}</span>${on&&a&&a!==i.amount?`<span class="use">Use ${esc(a)}</span>`:''}</li>`}).join('');
+  const need=R.ingredients.filter(i=>used.has(i.id));
+  $('sIng').innerHTML=need.length?need.map(i=>{const a=used.get(i.id)||i.amount;
+    return `<li class="on"><span>${esc(i.name)}</span><span class="amt">${esc(a)}</span>${a!==i.amount&&i.amount?`<span class="use">of ${esc(i.amount)} in the recipe</span>`:''}</li>`}).join(''):'<li class="none">No ingredients in this stage.</li>';
   $('backBtn').disabled=cur===0;
   $('nextBtn').textContent=cur===R.stages.length-1?'Finish':'Next stage';
   renderTimer();renderChips();

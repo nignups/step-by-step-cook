@@ -1,9 +1,9 @@
 # Step-by-step cook
 
-A kitchen companion for your phone or tablet. Paste a recipe and it is split into cooking stages, shown one at a time in big type.
+A kitchen companion for your phone, laid out as one portrait column. Paste a recipe and it is split into cooking stages, shown one at a time in big type.
 
-- Each stage shows the full ingredient list, with the items and amounts that stage needs highlighted.
-- Stages with a time get a countdown timer (it uses the low end of a range, like "10–12 minutes") that rings and vibrates when done.
+- Each stage lists only the ingredients that stage needs, with the amount to use now.
+- Stages with a time get a countdown timer (it uses the low end of a range, like "10–12 minutes") that rings and vibrates when done. The timer shows the time the recipe gives, such as "Recipe says 10–12 minutes".
 - The screen stays awake while you cook.
 
 ## How it works
