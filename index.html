@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step-by-step cook</title>
+<meta name="claude:search" content="A kitchen companion that turns a pasted recipe into cooking stages, shown one at a time with big type. Each stage highlights the ingredients and amounts it needs, offers a countdown timer with sound and vibration, and keeps the screen awake. Similar to a cooking mode or guided recipe walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15120e);--ink:light-dark(#1b1712,#f6efe2);--soft:light-dark(#6b6155,#b3a893);
+--band:light-dark(#ffc22e,#2b2213);--bandInk:light-dark(#1b1712,#ffc22e);
+--hl:light-dark(#fff0c2,#3b2f12);--line:light-dark(#ece4d4,#2e2820);
+--acc:#e0432b;--accInk:#fff;--card:light-dark(#faf7f1,#1d1914)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.05;margin:0}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:0 18px;font-weight:600;background:var(--card);border:1px solid var(--line)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+button.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:var(--band);color:var(--bandInk)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:58px;flex-wrap:wrap;padding-block:8px}
+header .brand{font:800 19px Archivo,sans-serif;flex:1}
+header button{min-height:40px;background:transparent;border-color:currentColor;color:inherit;font-size:15px}
+.wake{font-size:13px;font-weight:600;opacity:.85}
+[hidden]{display:none!important}
+
+/* input */
+#paste .hero{background:var(--band);color:var(--bandInk);padding:28px 0 40px}
+#paste h1{font-size:clamp(34px,7vw,52px);max-width:16ch}
+#paste .hero p{max-width:60ch;margin:12px 0 0;font-size:18px}
+#paste textarea{width:100%;min-height:42vh;margin-top:22px;border-radius:16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);padding:16px;font-size:16px;line-height:1.5;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.row .go{flex:1 1 220px;font-size:18px;min-height:56px}
+.msg{margin-top:12px;font-weight:500}
+.msg.err{color:var(--acc)}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes r{to{transform:rotate(360deg)}}
+
+/* overview */
+#over{padding:28px 0 60px}
+#over h1{font-size:clamp(32px,6vw,48px)}
+#over .meta{color:var(--soft);margin-top:8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:24px}
+@media(min-width:820px){.cols{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);counter-increment:s}
+.steps li::before{content:counter(s);font:800 22px Archivo,sans-serif;color:var(--acc)}
+.steps .t{font-weight:600}
+.steps .tm{font-size:14px;color:var(--soft);white-space:nowrap}
+h2{font-size:22px;margin-bottom:10px}
+.ing{list-style:none;margin:0;padding:0}
+.ing li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;border-radius:10px}
+.ing li+li{margin-top:2px}
+.ing .amt{color:var(--soft);text-align:right}
+.ing li.on{background:var(--hl);font-weight:600}
+.ing li.on .amt{color:var(--ink)}
+.ing .use{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--acc)}
+.ing li.off{opacity:.55}
+
+/* cook */
+#cook{padding-bottom:110px}
+.prog{display:flex;gap:4px;padding:14px 0 0}
+.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.prog i.done{background:var(--ink)}.prog i.now{background:var(--acc)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips button{min-height:36px;font-size:14px;border-radius:99px;padding:0 14px;font-variant-numeric:tabular-nums}
+.chips button.ring{background:var(--acc);color:#fff;border-color:var(--acc)}
+.stagehead{padding:22px 0 6px;color:var(--soft);font-weight:600;font-size:15px}
+#cook h1{font-size:clamp(32px,6.5vw,52px)}
+.instr{font-size:clamp(20px,3.2vw,24px);line-height:1.5;margin:16px 0 0;max-width:42ch}
+.timer{margin-top:26px;background:var(--band);color:var(--bandInk);border-radius:20px;padding:18px 20px;display:grid;gap:12px}
+.timer .lbl{font-weight:600}.timer .src{font-size:15px;margin-top:-6px}
+.timer .big{font:800 clamp(56px,14vw,92px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.timer.ring{background:var(--acc);color:#fff}
+.timer .ctl{display:flex;gap:8px;flex-wrap:wrap}
+.timer .ctl button{background:transparent;border-color:currentColor;color:inherit}
+.timer .ctl button.main{flex:1 1 160px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:18px;min-height:56px}
+.timer.ring .ctl button.main{background:#fff;color:var(--acc);border-color:#fff}
+.notimer{margin-top:22px}
+nav.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);z-index:5}
+nav.bar .wrap{display:flex;gap:10px;padding-block:12px}
+nav.bar .go{flex:1;font-size:19px;min-height:58px}
+nav.bar .back{min-width:96px;min-height:58px}
+.alarm{position:fixed;left:0;right:0;top:0;z-index:9;background:var(--acc);color:#fff;padding:14px 0;box-shadow:0 4px 20px #0004}
+.alarm .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.alarm strong{flex:1 1 200px;font:800 20px Archivo,sans-serif}
+.alarm button{background:#fff;color:var(--acc);border-color:#fff}
+#done{padding:60px 0;text-align:center}
+#done h1{font-size:clamp(36px,8vw,56px)}
+#done p{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <span class="brand">Step-by-step cook</span>
+  <span class="wake" id="wake"></span>
+  <button id="newBtn" hidden>New recipe</button>
+</div></header>
+
+<section id="paste">
+  <div class="hero"><div class="wrap">
+    <h1>Paste a recipe. Cook it one stage at a time.</h1>
+    <p>Claude splits it into stages, works out which ingredients each stage needs, and sets up the timers. The screen stays on while you cook.</p>
+  </div></div>
+  <div class="wrap">
+    <label for="src" hidden>Recipe text</label>
+    <textarea id="src" placeholder="Paste the whole recipe here: title, ingredients and method. Any layout works."></textarea>
+    <div class="row">
+      <button class="go" id="parseBtn">Break it into stages</button>
+      <button id="sampleBtn">Try a sample recipe</button>
+    </div>
+    <div class="msg" id="pmsg" role="status"></div>
+  </div>
+</section>
+
+<section id="over" hidden><div class="wrap">
+  <h1 id="oTitle"></h1>
+  <div class="meta" id="oMeta"></div>
+  <div class="row"><button class="go" id="startBtn">Start cooking</button></div>
+  <div class="cols">
+    <div><h2>Stages</h2><ol class="steps" id="oSteps"></ol></div>
+    <div><h2>Ingredients</h2><ul class="ing" id="oIng"></ul></div>
+  </div>
+</div></section>
+
+<section id="cook" hidden><div class="wrap">
+  <div class="prog" id="prog"></div>
+  <div class="chips" id="chips"></div>
+  <div class="cols">
+    <div>
+      <div class="stagehead" id="sHead"></div>
+      <h1 id="sTitle"></h1>
+      <p class="instr" id="sText"></p>
+      <div id="sTimer"></div>
+    </div>
+    <div><div class="stagehead">Ingredients · this stage highlighted</div><ul class="ing" id="sIng"></ul></div>
+  </div>
+</div>
+<nav class="bar"><div class="wrap">
+  <button class="back" id="backBtn">Back</button>
+  <button class="go" id="nextBtn">Next stage</button>
+</div></nav>
+</section>
+
+<section id="done" hidden><div class="wrap">
+  <h1>All stages done.</h1>
+  <p id="dTitle"></p>
+  <div class="row" style="justify-content:center">
+    <button id="againBtn">Back to the first stage</button>
+    <button class="go" id="new2Btn">Cook something else</button>
+  </div>
+</div></section>
+
+<div class="alarm" id="alarm" hidden role="alert"><div class="wrap">
+  <strong id="alarmTxt"></strong>
+  <button id="goAlarm">Show stage</button>
+  <button id="stopAlarm">Stop alarm</button>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const KEY='stepcook.v1';
+
+const SAMPLE=`Weeknight tomato and chickpea curry (serves 4)
+
+Ingredients
+2 tbsp vegetable oil
+1 large onion, finely chopped
+3 garlic cloves, crushed
+1 thumb-sized piece of ginger, grated
+2 tbsp curry paste
+1 tsp ground cumin
+400 g tin chopped tomatoes
+2 x 400 g tins chickpeas, drained
+200 ml coconut milk
+100 g baby spinach
+Salt, to taste
+Small bunch of coriander, to serve
+Rice, to serve
+
+Method
+Heat the oil in a large pan and fry the onion over a medium heat for 8-10 minutes until soft and golden. Add the garlic and ginger and cook for 1 minute more. Stir in the curry paste and cumin and cook for 2 minutes until fragrant.
+Tip in the tomatoes and chickpeas, bring to a simmer and cook for 15-20 minutes, stirring now and then. Meanwhile cook the rice following the pack instructions.
+Pour in the coconut milk and stir in the spinach. Cook for 2-3 minutes until the spinach wilts. Season with salt and scatter over the coriander. Serve with the rice.`;
+
+let R=null, cur=0, timers={}, sample=null, ac=null, ringing=null, ringIv=null, lock=null;
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify({R,cur}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.R&&Array.isArray(d.R.stages)){R=d.R;cur=Math.min(d.cur|0,R.stages.length)}}catch(e){}}
+
+function show(id){for(const s of ['paste','over','cook','done'])$(s).hidden=s!==id;$('newBtn').hidden=id==='paste';window.scrollTo(0,0)}
+
+/* ---------- Claude ---------- */
+claude.use('sample').then(s=>{sample=s;if(!s){$('pmsg').textContent='Claude is not available in this view, so recipes cannot be broken down here. Open the page on claude.ai.';$('pmsg').className='msg err';$('parseBtn').disabled=true}}).catch(()=>{});
+
+const PROMPT=t=>`You turn a recipe into cooking stages for a step-by-step kitchen screen. The cook sees one stage at a time and taps "next" when ready.
+
+Return ONLY JSON, no prose, in this shape:
+{"title":string,"servings":string|null,
+ "ingredients":[{"id":"i1","name":string,"amount":string}],
+ "stages":[{"title":string,"text":string,"uses":[{"id":"i1","amount":string}],"timer":{"seconds":number,"label":string,"said":string}|null}]}
+
+Rules:
+- ingredients: every ingredient in the recipe, in recipe order, ids i1,i2,... "amount" is the full quantity as written ("400 g", "2 tbsp", "to taste"; "" if none). "name" includes prep notes ("onion, finely chopped").
+- stages: each is one focused thing the cook does before moving on. Merge tiny steps, split long paragraphs. Include prep stages (chopping, preheating) when the recipe implies them. 4 to 14 stages for most recipes.
+- title: 2 to 5 words, imperative ("Fry the onion"). text: 1 to 3 short, clear sentences with heat levels and visual cues.
+- uses: every ingredient used in this stage, with the amount used in THIS stage. If an ingredient is split across stages, give that stage's portion (e.g. "half, about 100 ml").
+- timer: when the stage involves cooking, resting, baking, chilling or waiting for a stated time, give seconds using the LOW end of any range (8-10 minutes -> 480). label is 1 to 3 words ("Fry onion"). said is the time exactly as the recipe states it ("8-10 minutes", "1 hour"). Otherwise null. Use one timer per stage: the main wait.
+- Keep the recipe's own units and language. Do not invent ingredients.
+- If the text is not a recipe, return {"error":"short reason"}.
+
+Recipe:
+"""
+${t}
+"""`;
+
+function parseJSON(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(txt.slice(a,b+1))}
+function clean(d){
+  if(!d||d.error)throw new Error(d&&d.error?String(d.error):'Claude could not read that as a recipe.');
+  const ing=(Array.isArray(d.ingredients)?d.ingredients:[]).map((x,i)=>({id:String(x.id||'i'+(i+1)),name:String(x.name||''),amount:String(x.amount||'')}));
+  const st=(Array.isArray(d.stages)?d.stages:[]).map(s=>({title:String(s.title||'Next step'),text:String(s.text||''),
+    uses:(Array.isArray(s.uses)?s.uses:[]).map(u=>({id:String(u.id),amount:String(u.amount||'')})),
+    timer:s.timer&&+s.timer.seconds>0?{seconds:Math.round(+s.timer.seconds),label:String(s.timer.label||'Timer'),said:String(s.timer.said||'')}:null}));
+  if(!st.length)throw new Error('No stages came back. Try pasting the recipe again.');
+  return {title:String(d.title||'Your recipe'),servings:d.servings?String(d.servings):'',ingredients:ing,stages:st};
+}
+
+$('sampleBtn').onclick=()=>{$('src').value=SAMPLE;$('src').focus()};
+$('parseBtn').onclick=async()=>{
+  const t=$('src').value.trim(),m=$('pmsg');
+  if(!t){m.className='msg err';m.textContent='Paste a recipe first.';return}
+  if(!sample){m.className='msg err';m.textContent='Claude is not available in this view.';return}
+  $('parseBtn').disabled=true;m.className='msg';m.innerHTML='<span class="spin"></span>Reading the recipe and planning the stages…';
+  try{
+    const r=await sample(PROMPT(t),{modelTier:'default'});
+    R=clean(parseJSON(r.text));cur=0;timers={};save();renderOver();show('over');m.textContent='';
+  }catch(e){
+    m.className='msg err';
+    m.textContent=e&&e.code==='rate_limited'?'Claude is busy right now. Wait a minute and try again.':e&&e.code==='not_granted'?'Claude access was not allowed for this page.':(e&&e.message&&!/json/i.test(e.message)?e.message:'That did not work. Try again.');
+  }finally{$('parseBtn').disabled=false}
+};
+
+/* ---------- overview ---------- */
+function renderOver(){
+  $('oTitle').textContent=R.title;
+  const nt=R.stages.filter(s=>s.timer).length,tot=R.stages.reduce((a,s)=>a+(s.timer?s.timer.seconds:0),0);
+  $('oMeta').textContent=[R.servings,R.stages.length+' stages',nt?nt+' timers, about '+Math.round(tot/60)+' min of timed cooking':''].filter(Boolean).join(' · ');
+  $('oSteps').innerHTML=R.stages.map(s=>`<li><span class="t">${esc(s.title)}</span><span class="tm">${s.timer?esc(s.timer.said||fmt(s.timer.seconds)):''}</span></li>`).join('');
+  $('oIng').innerHTML=R.ingredients.map(i=>`<li><span>${esc(i.name)}</span><span class="amt">${esc(i.amount)}</span></li>`).join('');
+}
+$('startBtn').onclick=()=>{cur=0;save();renderCook();show('cook');wakeOn()};
+
+/* ---------- cooking ---------- */
+function T(i){return timers[i]}
+function left(t){return t.endAt?(t.endAt-Date.now())/1000:t.rem}
+function renderCook(){
+  if(cur>=R.stages.length){$('dTitle').textContent=R.title;show('done');return}
+  const s=R.stages[cur];
+  $('prog').innerHTML=R.stages.map((_,i)=>`<i class="${i<cur?'done':i===cur?'now':''}"></i>`).join('');
+  $('sHead').textContent=`Stage ${cur+1} of ${R.stages.length}`;
+  $('sTitle').textContent=s.title;
+  $('sText').textContent=s.text;
+  const used=new Map(s.uses.map(u=>[u.id,u.amount]));
+  $('sIng').innerHTML=R.ingredients.map(i=>{const on=used.has(i.id);const a=used.get(i.id);
+    return `<li class="${on?'on':'off'}"><span>${esc(i.name)}</span><span class="amt">${esc(i.amount)}</span>${on&&a&&a!==i.amount?`<span class="use">Use ${esc(a)}</span>`:''}</li>`}).join('');
+  $('backBtn').disabled=cur===0;
+  $('nextBtn').textContent=cur===R.stages.length-1?'Finish':'Next stage';
+  renderTimer();renderChips();
+}
+function renderTimer(){
+  const s=R.stages[cur],t=T(cur),box=$('sTimer');
+  if(!s.timer&&!t){box.innerHTML=`<div class="notimer"><button id="addT">Add a timer for this stage</button></div>`;return}
+  const tt=t||{total:s.timer.seconds,rem:s.timer.seconds,endAt:0,label:s.timer.label};
+  const said=s.timer&&s.timer.said,range=said&&/\d\s*(-|–|—|to|or)\s*\d/i.test(said);
+  const src=!s.timer?'Your own timer. Set it with the buttons below.':said?`Recipe says ${said}${range?'. Set to the shorter time, so check early.':'.'}`:`Set from the recipe's time: ${fmt(s.timer.seconds)}.`;
+  const running=!!tt.endAt,rem=left(tt),ring=tt.fired&&ringing===cur;
+  box.innerHTML=`<div class="timer${ring?' ring':''}"><div class="lbl">${esc(tt.label)}${tt.fired?' · done':''}</div>
+  <div class="src">${esc(src)}${s.timer&&tt.total!==s.timer.seconds?' You changed it.':''}</div>
+  <div class="big" id="tBig">${fmt(rem)}</div>
+  <div class="ctl"><button class="main" id="tMain">${ring?'Stop alarm':running?'Pause':tt.fired?'Restart':rem<tt.total?'Resume':'Start timer'}</button>
+  <button id="tMinus" aria-label="One minute less">−1 min</button><button id="tPlus" aria-label="One minute more">+1 min</button>
+  ${(running||rem<tt.total||tt.fired)?'<button id="tReset">Reset</button>':''}</div></div>`;
+}
+function renderChips(){
+  const now=Object.entries(timers).filter(([i,t])=>(t.endAt||t.fired&&ringing==+i)&&+i!==cur);
+  $('chips').innerHTML=now.map(([i,t])=>`<button data-i="${i}" class="${ringing==+i?'ring':''}">Stage ${+i+1} · ${esc(t.label)} <b data-c="${i}">${t.fired?'done':fmt(left(t))}</b></button>`).join('');
+}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;save();renderCook()}};
+
+function ensureAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}}
+function ensureT(){if(!timers[cur]){const s=R.stages[cur];const sec=s.timer?s.timer.seconds:300;timers[cur]={total:sec,rem:sec,endAt:0,label:s.timer?s.timer.label:'Timer',fired:false}}return timers[cur]}
+$('sTimer').onclick=e=>{
+  const id=e.target.id;if(!id)return;ensureAudio();
+  if(id==='addT'){ensureT();renderTimer();return}
+  const t=ensureT();
+  if(id==='tMain'){
+    if(ringing===cur){stopRing();}
+    else if(t.endAt){t.rem=left(t);t.endAt=0}
+    else{if(t.fired){t.rem=t.total;t.fired=false}t.endAt=Date.now()+t.rem*1000}
+  }else if(id==='tPlus'||id==='tMinus'){
+    const d=id==='tPlus'?60:-60;
+    if(t.fired){if(d<0)return;t.fired=false;if(ringing===cur)stopRing();t.rem=60;t.total=Math.max(t.total,60);t.endAt=Date.now()+60000}
+    else if(t.endAt){t.endAt=Math.max(Date.now()+1000,t.endAt+d*1000)}
+    else{t.rem=Math.max(10,t.rem+d)}
+    if(!t.endAt)t.total=Math.max(t.rem,10),t.rem=t.total;
+  }else if(id==='tReset'){if(ringing===cur)stopRing();t.endAt=0;t.fired=false;const s=R.stages[cur];t.total=s.timer?s.timer.seconds:t.total;t.rem=t.total}
+  renderTimer();renderChips();
+};
+
+function beep(){if(!ac)return;try{const t0=ac.currentTime;for(const k of [0,.25,.5]){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=k===.5?1320:880;g.gain.setValueAtTime(.0001,t0+k);g.gain.exponentialRampToValueAtTime(.35,t0+k+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+k+.2);o.connect(g).connect(ac.destination);o.start(t0+k);o.stop(t0+k+.22)}}catch(e){}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}}
+function startRing(i){
+  ringing=i;const t=timers[i];
+  $('alarmTxt').textContent=`${t.label} is done · stage ${i+1}`;$('alarm').hidden=false;$('goAlarm').hidden=i===cur&&!$('cook').hidden;
+  beep();buzz();clearInterval(ringIv);let n=0;
+  ringIv=setInterval(()=>{beep();if(++n%2===0)buzz();if(n>90)stopRing()},1200);
+}
+function stopRing(){clearInterval(ringIv);ringIv=null;ringing=null;$('alarm').hidden=true;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}if(R&&!$('cook').hidden){renderTimer();renderChips()}}
+$('stopAlarm').onclick=stopRing;
+$('goAlarm').onclick=()=>{const i=ringing;stopRing();cur=i;save();renderCook();show('cook')};
+
+setInterval(()=>{
+  for(const [i,t] of Object.entries(timers)){
+    if(t.endAt&&t.endAt<=Date.now()){t.endAt=0;t.rem=0;t.fired=true;startRing(+i);if(!$('cook').hidden){renderTimer();renderChips()}}
+  }
+  if(R&&!$('cook').hidden){
+    const t=T(cur),b=$('tBig');if(t&&b)b.textContent=fmt(left(t));
+    for(const c of document.querySelectorAll('[data-c]')){const x=timers[c.dataset.c];if(x&&!x.fired)c.textContent=fmt(left(x))}
+  }
+},250);
+
+$('nextBtn').onclick=()=>{cur++;save();renderCook();if(!$('cook').hidden)window.scrollTo(0,0)};
+$('backBtn').onclick=()=>{if(cur>0){cur--;save();renderCook();window.scrollTo(0,0)}};
+$('againBtn').onclick=()=>{cur=0;save();renderCook();show('cook')};
+const reset=()=>{stopRing();timers={};R=null;cur=0;try{localStorage.removeItem(KEY)}catch(e){}show('paste');wakeOff()};
+$('newBtn').onclick=()=>{ if(newArmed){newArmed=false;reset()}else{newArmed=true;$('newBtn').textContent='Tap again to clear';setTimeout(()=>{newArmed=false;$('newBtn').textContent='New recipe'},3000)} };
+let newArmed=false;
+$('new2Btn').onclick=reset;
+
+document.addEventListener('keydown',e=>{
+  if($('cook').hidden||e.target.tagName==='TEXTAREA')return;
+  if(e.key==='ArrowRight')$('nextBtn').click();
+  else if(e.key==='ArrowLeft')$('backBtn').click();
+});
+
+/* ---------- screen wake lock ---------- */
+let wakeWanted=false;
+async function wakeOn(){
+  wakeWanted=true;
+  if(!('wakeLock' in navigator)){$('wake').textContent='Screen may sleep';return}
+  try{lock=await navigator.wakeLock.request('screen');$('wake').textContent='Screen stays on';lock.addEventListener('release',()=>{if(wakeWanted&&document.visibilityState!=='visible')$('wake').textContent=''})}
+  catch(e){$('wake').textContent='Screen may sleep'}
+}
+function wakeOff(){wakeWanted=false;try{lock&&lock.release()}catch(e){}lock=null;$('wake').textContent=''}
+document.addEventListener('visibilitychange',()=>{if(wakeWanted&&document.visibilityState==='visible')wakeOn()});
+
+/* ---------- start ---------- */
+load();
+if(R){renderOver();if(cur>0){show('cook');renderCook();wakeOn()}else show('over')}
+}
+</script>
+</body>
+</html>
